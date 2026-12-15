@@ -4,12 +4,12 @@
 |---|---:|---:|
 | Maior arquivo de origem | 1.891.817 | 50 MB |
 | Novas transferências da continuação | 887.646 | 300 MB/execução |
-| Fontes adquiridas. conteúdo sem compactação HTTP | 2.779.463 | — |
-| Bronze. incluindo cache e manifesto | 2.790.328 | — |
+| Fontes adquiridas sem compactação HTTP | 2.779.463 | — |
+| Bronze com cache e manifesto | 2.790.328 | — |
 | Silver do perfil real ativo | 215.147 | — |
 | Gold do perfil real ativo | 33.720 | — |
-| Perfis processados. incluindo revisões | 1.822.085 | 200 MB |
-| Dados totais. incluindo notebooks locais | 4.682.566 | 1 GB |
+| Perfis processados com revisões | 1.822.085 | 200 MB |
+| Dados totais com notebooks locais | 4.682.566 | 1 GB |
 | Dados DEMO materializados versionados | 0 | 25 MB |
 
 | Exportação | Bytes |
