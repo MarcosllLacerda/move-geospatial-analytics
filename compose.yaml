@@ -1,0 +1,11 @@
+services:
+  move:
+    build: .
+    environment:
+      MOVE_MODE: ${MOVE_MODE:-DEMO}
+    volumes:
+      - move-data:/app/data
+    ports:
+      - "127.0.0.1:8765:8765"
+volumes:
+  move-data:

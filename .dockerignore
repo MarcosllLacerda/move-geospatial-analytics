@@ -1,0 +1,11 @@
+.git
+.venv
+data
+__pycache__
+.pytest_cache
+.ruff_cache
+web/dist
+web/node_modules
+web/test-results
+docs/screenshots
+notebooks
