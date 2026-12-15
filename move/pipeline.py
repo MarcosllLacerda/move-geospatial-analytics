@@ -11,7 +11,7 @@ import shapely
 from filelock import FileLock
 from shapely.geometry import MultiPolygon, box
 
-from . import demo
+from . import demo, real
 from .acquire import sha256, size, write_json
 from .config import MB, METRIC_CRS, WEB_CRS, limit, root
 from .sources import RMSP
@@ -53,13 +53,7 @@ def real_inputs(bronze: Path, manifest):
     source = valid.get("MOVE-01") or valid.get("MOVE-01-ALT")
     if not source:
         raise ValueError("Malha real indisponível. Execute move.cli acquire.")
-    def checked_file(source):
-        file = bronze / f"{source['id']}.json"
-        if sha256(file) != source["sha256"]:
-            raise ValueError(f"Checksum divergente: {source['id']}")
-        return file
-
-    raw = gpd.read_file(checked_file(source))
+    raw = gpd.read_file(real.checked_file(bronze, source))
     code_column = "codarea" if source["id"] == "MOVE-01" else "id"
     raw = raw.rename(columns={code_column: "id"})
     raw["id"] = raw.id.astype(str)
@@ -70,22 +64,11 @@ def real_inputs(bronze: Path, manifest):
     if "name" not in selected:
         selected["name"] = selected.id
     selected["name"] = [alias.get(key, name) for key, name in zip(selected.id, selected.name, strict=True)]
-    observations = []
-    if "MOVE-04" in valid:
-        rows = json.loads(checked_file(valid["MOVE-04"]).read_text(encoding="utf-8"))
-        seen = set()
-        for row in rows[1:]:
-            code = row.get("D1C")
-            if (code not in RMSP or code in seen or row.get("D3C") != "2022"
-                    or row.get("D2C") != "93"):
-                raise ValueError("Chave, período ou variável SIDRA divergente")
-            seen.add(code)
-            if str(row.get("V")).isdigit():
-                observations.append({"id": code, "year": 2022, "population": int(row["V"]), "kind": "Censo"})
-    by_id = {row["id"]: row["population"] for row in observations}
+    observations = real.read_population(bronze, valid)
+    by_id = {row["id"]: row["population"] for row in observations if row["year"] == 2022}
     selected["population"] = pd.array(selected.id.map(by_id), dtype="Int64")
     selected = selected[["id", "name", "population", "geometry"]]
-    return {"territories": selected}, observations, [], source["reference"]
+    return selected, observations, source, valid
 
 
 def load_profile(profile):
@@ -115,7 +98,9 @@ def _build(profile: str):
     else:
         bronze = root() / "bronze"
         origin = json.loads((bronze / "manifest.json").read_text(encoding="utf-8"))
-        frames, history, connections, reference = real_inputs(bronze, origin)
+        territory, history, boundary_source, valid = real_inputs(bronze, origin)
+        reference = boundary_source["reference"]
+        frames, connections = {"territories": territory}, []
     actual_extent = None if demo_mode else (-48, -25, -45, -22)
     territory, quality = normalize(frames["territories"], actual_extent)
     frames["territories"] = territory
@@ -124,9 +109,34 @@ def _build(profile: str):
         tract_totals = frames["tracts"].groupby("territory_id").population.sum().to_dict()
         if tract_totals != territory.set_index("id").population.to_dict():
             raise ValueError("A população dos setores não reconcilia com a malha")
+    if not demo_mode:
+        rail_frames, rail_quality = real.read_rail(bronze, valid, territory)
+        frames.update(rail_frames)
+        quality["rail"] = rail_quality
+    if not demo_mode and "MOVE-02-SAMPLE" in valid:
+        sample = real.read_tracts(bronze, valid["MOVE-02-SAMPLE"])
+        tracts, tract_quality = normalize(sample, actual_extent)
+        observed = tracts.population.notna()
+        outside = tracts.geometry.difference(territory.set_index("id").loc["3550308"].geometry).area
+        tract_quality.update({
+            "scope": "Amostra de setores de Água Rasa e Alto de Pinheiros, São Paulo",
+            "population_reference": 2022, "complete_municipality": False,
+            "populated_tracts": int(observed.sum()), "population": int(tracts.population.sum()),
+            "outside_municipal_polygon_km2": float(outside.sum()) / 1e6,
+            "districts": {name: int(count) for name, count in tracts.district.value_counts().sort_index().items()},
+        })
+        quality["tracts"] = tract_quality
+        frames["tracts"] = tracts
     raw = territory.drop(columns="geometry").copy()
     raw["density"] = raw.population / raw.area_km2
     raw["population"] = raw.population.astype("Int64")
+    if not demo_mode:
+        raw = real.demographics(raw, history)
+        if quality["rail"].get("eligible", 0):
+            counts = frames["stations"].loc[frames["stations"].eligible].groupby("territory_id").size()
+            raw["stations"] = raw.id.map(counts).fillna(0).astype(int)
+            raw["stations_km2"] = raw.stations / raw.area_km2
+            raw["stations_per_100k"] = 100_000 * raw.stations / raw.population.where(raw.population > 0)
     with duckdb.connect(config={"threads": "2", "memory_limit": "256MB"}) as db:
         db.register("territories", raw)
         totals = db.execute("""
@@ -136,7 +146,25 @@ def _build(profile: str):
         """).fetchone()
     summary = dict(zip(("territories", "area_km2", "populated_territories", "population"), totals, strict=True))
     summary["stations"] = len(frames["stations"]) if "stations" in frames else None
-    summary["lines"] = len(frames["lines"]) if "lines" in frames else None
+    summary["lines"] = len(frames["lines"]) if demo_mode else quality["rail"].get("documented_lines") or None
+    if not demo_mode:
+        summary["eligible_stations"] = quality["rail"].get("eligible")
+        summary["sample_tracts"] = quality.get("tracts", {}).get("records")
+        summary["population_year"] = 2022 if summary["population"] is not None else None
+    metadata_extra = {} if demo_mode else {
+        "boundary_source": boundary_source["id"],
+        "boundary_attribution": boundary_source["institution"],
+        "capabilities": {
+            "municipal_demography": bool(history),
+            "municipal_density": summary["population"] is not None,
+            "stations": "stations" in frames,
+            "territorial_coverage": bool(summary["eligible_stations"]),
+            "population_coverage": bool(summary["eligible_stations"] and "tracts" in frames
+                                        and frames["tracts"].population.notna().all()),
+            "census_sample": "tracts" in frames,
+            "network_accessibility": False,
+        },
+    }
     code_digest = [sha256(path) for path in sorted(Path(__file__).parent.glob("*.py"))]
     digests = [(row["id"], row.get("sha256"), row["state"]) for row in origin["sources"]]
     run_id = hashlib.sha256(repr((profile, code_digest, digests)).encode()).hexdigest()[:16]
@@ -154,7 +182,7 @@ def _build(profile: str):
             write_json(stage / "gold" / "history.json", history)
             write_json(stage / "gold" / "connections.json", connections)
             write_json(stage / "manifest.json", {
-                **origin, "mode": profile.replace("_", " "), "reference": reference,
+                **origin, **metadata_extra, "mode": profile.replace("_", " "), "reference": reference,
                 "run_id": run_id, "summary": summary, "quality": quality,
                 "layers": list(frames), "territory": "Territórios artificiais" if demo_mode else "RMSP",
             })

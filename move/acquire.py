@@ -1,4 +1,5 @@
 """Bounded acquisition from a fixed source catalog."""
+import csv
 import hashlib
 import json
 import time
@@ -9,6 +10,7 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 
 import httpx
+from filelock import FileLock
 
 from .config import MB, limit, root
 from .sources import SOURCES, UNAVAILABLE, Source
@@ -78,11 +80,11 @@ class Acquisition:
         if (url.scheme != "https" or url.hostname not in HOSTS or url.username
                 or url.password or url.port not in (None, 443)):
             raise ValueError("Domínio ou protocolo de aquisição inválido")
-        path = self.directory / f"{source.id}.json"
+        path = self.directory / f"{source.id}.{'csv' if source.format == 'CSV' else 'json'}"
         meta = asdict(source)
         if (path.is_file() and previous.get("url") == source.url
                 and previous.get("sha256") == sha256(path) and path.stat().st_size <= self.item_limit):
-            return {**previous, "cache": True}
+            return {**previous, **meta, "cache": True}
         temp = path.with_suffix(".part")
         free = min(self.item_limit, self.execution_limit - self.transferred,
                    self.disk_limit - size(root()))
@@ -109,7 +111,14 @@ class Acquisition:
                         stream.write(chunk)
                 if declared and int(declared) != written:
                     raise ValueError("Tamanho recebido difere do anunciado")
-            records = validate_json(temp, source.format)
+            if source.format == "CSV":
+                with temp.open(encoding="utf-8-sig", newline="") as stream:
+                    rows = csv.DictReader(stream, delimiter=";", strict=True)
+                    records = sum(1 for _ in rows)
+                    if not rows.fieldnames or rows.fieldnames[0] != "code_muni" or not records:
+                        raise ValueError("CSV populacional sem chave ou registros")
+            else:
+                records = validate_json(temp, source.format)
             digest = sha256(temp)
             temp.replace(path)
         finally:
@@ -130,6 +139,13 @@ class Acquisition:
 
 
 def acquire() -> dict:
+    data = root()
+    data.mkdir(parents=True, exist_ok=True)
+    with FileLock(data / ".build.lock", timeout=10):
+        return _acquire()
+
+
+def _acquire() -> dict:
     bronze = root() / "bronze"
     bronze.mkdir(parents=True, exist_ok=True)
     path = bronze / "manifest.json"
@@ -144,7 +160,7 @@ def acquire() -> dict:
                 continue
             try:
                 record = manager.attempt(source, previous.get(source.id, {}))
-            except (httpx.HTTPError, ValueError, TimeoutError) as error:
+            except (httpx.HTTPError, csv.Error, ValueError, TimeoutError) as error:
                 record = {**asdict(source), "state": "Indisponível", "detail": str(error)}
             results.append(record)
     manifest = {"sources": results + UNAVAILABLE, "download_bytes": manager.transferred}

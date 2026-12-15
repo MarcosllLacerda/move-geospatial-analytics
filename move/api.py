@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 import geopandas as gpd
 import networkx as nx
 import pandas as pd
+import pyarrow.parquet as pq
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -127,14 +128,22 @@ def get_layer(layer: Literal["territories", "tracts", "stations", "lines"],
         raise HTTPException(404, "Camada indisponível neste perfil.")
     frame = frames[layer].copy()
     if territory:
-        key = "territory_id" if layer == "tracts" else "id"
+        key = "territory_id" if "territory_id" in frame else "id"
         frame = frame[frame[key].eq(territory)]
     if layer == "territories":
         indicators_by_id = {row["id"]: row for row in rows}
-        frame["density"] = [indicators_by_id[key]["density"] for key in frame.id]
+        for metric in ("density", "stations", "stations_per_100k", "population_share_pct", "growth_pct_2010_2022"):
+            if rows and metric in rows[0]:
+                frame[metric] = [indicators_by_id[key][metric] for key in frame.id]
         frame.geometry = frame.geometry.simplify(45, preserve_topology=True)
+    if layer == "tracts" and "density" not in frame:
+        frame["density"] = frame.population / frame.area_km2
     web = frame.to_crs(WEB_CRS)
-    return bounded(json.loads(web.to_json(na="null", drop_id=True)), "application/geo+json")
+    payload = json.loads(web.to_json(na="null", drop_id=True))
+    if layer in {"stations", "lines"} and "boundary_source" in active()[0]:
+        payload["attribution"] = "Citylines.co / Sampa 4u · ODbL 1.0 / DbCL 1.0"
+        payload["license"] = "https://opendatacommons.org/licenses/odbl/1-0/"
+    return bounded(payload, "application/geo+json")
 
 
 @app.get(Prefix + "/sectors")
@@ -147,29 +156,81 @@ def population(code: Annotated[str | None, Query(max_length=12)] = None):
     _, _, _, history, _ = active()
     rows = [row for row in history if not code or row["id"] == code]
     by_year = {}
+    universes = {}
+    totals = {}
+    for row in history:
+        totals[row["year"]] = totals.get(row["year"], 0) + row["population"]
     for row in rows:
-        aggregate = by_year.setdefault(row["year"], {"year": row["year"], "population": 0, "territories": 0})
+        aggregate = by_year.setdefault(row["year"], {
+            "year": row["year"], "population": 0, "territories": 0, "kind": row["kind"],
+            "source": row.get("source", "DEMO-01"),
+        })
         aggregate["population"] += row["population"]
         aggregate["territories"] += 1
+        universes.setdefault(row["year"], set()).add(row["id"])
     series = sorted(by_year.values(), key=lambda year: year["year"])
+    for current in series:
+        current["share_pct"] = 100 * current["population"] / totals[current["year"]]
     for previous, current in zip(series, series[1:]):
-        if previous["territories"] == current["territories"] and previous["population"] > 0:
-            current["growth_pct"] = 100 * (current["population"] / previous["population"] - 1)
-            current["annual_pct"] = 100 * ((current["population"] / previous["population"]) **
-                                           (1 / (current["year"] - previous["year"])) - 1)
+        if (universes[previous["year"]] == universes[current["year"]]
+                and previous["kind"] == current["kind"] and previous["population"] > 0):
+            ratio = current["population"] / previous["population"]
+            current["growth_abs"] = current["population"] - previous["population"]
+            current["growth_pct"] = 100 * (ratio - 1)
+            current["annual_pct"] = 100 * (ratio ** (1 / (current["year"] - previous["year"])) - 1)
+            current["share_change_pp"] = current["share_pct"] - previous["share_pct"]
     return {"rows": rows, "series": series}
 
 
 @app.get(Prefix + "/transport")
 def transport():
     manifest, frames, _, _, _ = active()
-    rows = frames["stations"].drop(columns="geometry").to_dict("records") if "stations" in frames else []
-    return {"stations": rows, "line_count": manifest["summary"]["lines"]}
+    station_data = frames["stations"].drop(columns="geometry").astype(object) if "stations" in frames else pd.DataFrame()
+    rows = station_data.where(station_data.notna(), None).to_dict("records")
+    return {"stations": rows, "line_count": manifest["summary"]["lines"],
+            "eligible": manifest["summary"].get("eligible_stations"), "quality": manifest["quality"].get("rail")}
 
 
 @app.get(Prefix + "/coverage")
 def coverage(meters: Meters = 1000, method: Method = "area"):
-    return bounded(demo_coverage(meters, method))
+    manifest, frames, _, _, _ = active()
+    if manifest["mode"] == "DEMO":
+        return bounded(demo_coverage(meters, method))
+    if not manifest.get("capabilities", {}).get("population_coverage"):
+        raise HTTPException(409, "Dados setoriais e ferroviários insuficientes para estimar cobertura populacional.")
+    stations = eligible_stations(frames)
+    result = analysis.coverage(frames["tracts"], stations, meters, method)
+    return bounded({**result, "scope": manifest["quality"]["tracts"]["scope"], "population_reference": 2022,
+                    "station_reference": manifest["quality"]["rail"]["reference_year"],
+                    "scale": "amostra de setores", "complete_municipality": False})
+
+def eligible_stations(frames):
+    stations = frames.get("stations")
+    if stations is None or "eligible" not in stations or not stations.eligible.any():
+        raise HTTPException(409, "Estações elegíveis para cobertura territorial indisponíveis.")
+    return stations.loc[stations.eligible]
+
+
+@lru_cache(maxsize=12)
+def territorial_data(path: Path, meters: int):
+    manifest, frames, _, _, _ = dataset(path)
+    stations = eligible_stations(frames)
+    result = analysis.territorial_coverage(frames["territories"], stations, meters)
+    return {**result, "station_count": len(stations), "reference": manifest["quality"]["rail"]["reference_year"],
+            "population_coverage": None, "mode": manifest["mode"]}
+
+
+@app.get(Prefix + "/territorial-coverage")
+def territorial_coverage(meters: Meters = 1000):
+    active()
+    return bounded(territorial_data(load_profile(mode()), meters))
+
+
+@app.get(Prefix + "/station-h3")
+def station_h3(resolution: Annotated[int, Query(ge=7, le=9)] = 8):
+    _, frames, _, _, _ = active()
+    return bounded(analysis.station_h3(eligible_stations(frames), resolution))
+
 
 
 @app.get(Prefix + "/accessibility")
@@ -194,53 +255,100 @@ def hex_data(path: Path, resolution: int):
 
 @app.get(Prefix + "/h3")
 def hexagons(resolution: Annotated[int, Query(ge=7, le=9)] = 8):
-    experimental()
-    return bounded(hex_data(load_profile(mode()), resolution))
+    manifest, frames, _, _, _ = active()
+    if "tracts" not in frames or frames["tracts"].population.isna().any():
+        raise HTTPException(409, "População setorial insuficiente para agregação H3.")
+    result = hex_data(load_profile(mode()), resolution)
+    return bounded({**result, "scope": manifest["quality"]["tracts"].get("scope", "Setores sintéticos")})
 
 
 @app.get(Prefix + "/maup")
 def maup(resolution: Annotated[int, Query(ge=7, le=9)] = 8):
-    frames, _ = experimental()
-    scales = {"Municípios": frames["territories"], "Setores": frames["tracts"],
-              "H3": pd.DataFrame(hex_data(load_profile(mode()), resolution)["rows"])}
-    return {"rows": [{"scale": key, "units": len(table), "population": float(table.population.sum()),
+    manifest, frames, _, _, _ = active()
+    if "tracts" not in frames or frames["tracts"].population.isna().any():
+        raise HTTPException(409, "População setorial insuficiente para comparar escalas.")
+    scales = {"Setores": frames["tracts"], "H3": pd.DataFrame(hex_data(load_profile(mode()), resolution)["rows"])}
+    if manifest["mode"] == "DEMO":
+        scales = {"Municípios": frames["territories"], **scales}
+    return {"scope": manifest["quality"]["tracts"].get("scope", "Setores sintéticos"),
+            "rows": [{"scale": key, "units": len(table), "population": float(table.population.sum()),
                       **analysis.inequality(table.population / table.area_km2)}
                      for key, table in scales.items()]}
 
 
 def spatial_inputs():
-    frames, _ = experimental()
-    covered = {row["id"]: row for row in demo_coverage(1000, "area")["rows"]}
-    tracts = frames["tracts"]
-    rows = [{"id": row.id, "density": row.population / row.area_km2,
-             "estimated_coverage_pct": covered[row.id]["estimated_coverage_pct"]} for row in tracts.itertuples()]
-    return tracts, rows
+    manifest, frames, indicators, _, _ = active()
+    if manifest["mode"] == "DEMO":
+        covered = {row["id"]: row for row in demo_coverage(1000, "area")["rows"]}
+        tracts = frames["tracts"]
+        rows = [{"id": row.id, "density": row.population / row.area_km2, "population": row.population,
+                 "estimated_coverage_pct": covered[row.id]["estimated_coverage_pct"]}
+                for row in tracts.itertuples()]
+        return tracts, rows
+    if not manifest["summary"]["populated_territories"]:
+        raise HTTPException(409, "População municipal indisponível.")
+    rows = [row.copy() for row in indicators]
+    if manifest["summary"].get("eligible_stations"):
+        covered = {row["id"]: row["covered_area_pct"]
+                   for row in territorial_data(load_profile(mode()), 1000)["rows"]}
+        for row in rows:
+            row["covered_area_pct"] = covered[row["id"]]
+    return frames["territories"], rows
+
+
+def available_values(rows, metric):
+    values = [row.get(metric) for row in rows]
+    if any(value is None for value in values):
+        raise HTTPException(409, "Indicador sem cobertura completa para esta análise.")
+    return values
 
 
 @app.get(Prefix + "/spatial-statistics")
 def spatial_statistics(weights: Literal["queen", "knn"] = "queen",
-                       metric: Literal["density", "estimated_coverage_pct"] = "density"):
+                       metric: Literal["density", "estimated_coverage_pct", "population", "covered_area_pct",
+                                       "stations_per_100k", "growth_pct_2010_2022"] = "density"):
     frame, rows = spatial_inputs()
-    return analysis.spatial_statistics(frame, [row[metric] for row in rows], kind=weights)
+    result = analysis.spatial_statistics(frame, available_values(rows, metric), kind=weights)
+    return {**result, "metric": metric, "scale": "setor" if "territory_id" in frame else "município"}
 
 
 @app.get(Prefix + "/inequality")
-def inequality(meters: Meters = 1000):
-    result = demo_coverage(meters, "area")
-    return analysis.inequality([row["estimated_coverage_pct"] for row in result["rows"]])
+def inequality(meters: Meters = 1000,
+               metric: Literal["density", "covered_area_pct", "stations_per_100k"] | None = None):
+    manifest, _, rows, _, _ = active()
+    if manifest["mode"] == "DEMO" and metric is None:
+        covered = demo_coverage(meters, "area")
+        return analysis.inequality([row["estimated_coverage_pct"] for row in covered["rows"]])
+    metric = metric or "density"
+    if metric == "covered_area_pct":
+        rows = territorial_data(load_profile(mode()), meters)["rows"]
+    return {"metric": metric, **analysis.inequality(available_values(rows, metric))}
+
+
+def exposure_inputs():
+    frame, rows = spatial_inputs()
+    if "territory_id" not in frame:
+        available_values(rows, "covered_area_pct")
+        rows = [{**row, "estimated_coverage_pct": row["covered_area_pct"]} for row in rows]
+    return frame, rows
 
 
 @app.get(Prefix + "/clustering")
 def clustering(k: Annotated[int, Query(ge=2, le=6)] = 3,
                algorithm: Literal["kmeans", "hierarchical"] = "kmeans"):
-    _, rows = spatial_inputs()
-    return analysis.clustering(rows, k, algorithm)
+    frame, rows = exposure_inputs()
+    return {**analysis.clustering(rows, k, algorithm),
+            "coverage_basis": "população sintética" if "territory_id" in frame else "área territorial"}
 
 
 @app.get(Prefix + "/association")
 def association():
-    _, rows = spatial_inputs()
-    return analysis.association(rows)
+    frame, rows = exposure_inputs()
+    result = analysis.association(rows)
+    residuals = [row["residual"] for row in result["rows"]]
+    if max(residuals) - min(residuals) > 1e-12:
+        result["residual_moran"] = analysis.spatial_statistics(frame, residuals)
+    return {**result, "coverage_basis": "população sintética" if "territory_id" in frame else "área territorial"}
 
 
 @app.get(Prefix + "/networks")
@@ -269,59 +377,94 @@ class Scenario(BaseModel):
 
 @app.post(Prefix + "/scenarios")
 def scenarios(scenario: Scenario):
-    frames, _ = experimental()
+    manifest, frames, _, _, _ = active()
+    is_demo = manifest["mode"] == "DEMO"
     region = frames["territories"].geometry.union_all()
     points = [Point(analysis.TO_METRIC.transform(point.lon, point.lat)) for point in scenario.points]
     if any(not region.covers(point) for point in points):
-        raise HTTPException(422, "Escolha pontos dentro dos territórios artificiais.")
-    baseline = demo_coverage(scenario.meters, "area")
+        raise HTTPException(422, "Escolha pontos dentro do recorte territorial.")
     if scenario.select_count is not None and scenario.select_count > len(points):
         raise HTTPException(422, "A quantidade de instalações excede os candidatos disponíveis.")
-    if scenario.select_count is None:
-        expanded = analysis.coverage(frames["tracts"], frames["stations"], scenario.meters, extra=points)
-        gains = []
+    if is_demo:
+        objective, unit = "covered", "habitantes sintéticos"
+        baseline = demo_coverage(scenario.meters, "area")
+
+        def evaluate(candidates):
+            return analysis.coverage(frames["tracts"], frames["stations"], scenario.meters, extra=candidates)
     else:
-        expanded, gains = analysis.locate(
-            frames["tracts"], frames["stations"], scenario.meters, points, scenario.select_count, baseline,
-        )
-    return bounded({"baseline": baseline["covered"], "expanded": expanded["covered"],
-                    "gain": expanded["covered"] - baseline["covered"], "chosen": gains,
-                    "result": expanded})
+        objective, unit = "area_km2", "km²"
+        stations = eligible_stations(frames)
+        baseline = territorial_data(load_profile(mode()), scenario.meters)
+
+        def evaluate(candidates):
+            return analysis.territorial_coverage(
+                frames["territories"], stations, scenario.meters, extra=candidates, measure_overlap=False,
+            )
+
+    expanded, gains = (
+        (evaluate(points), []) if scenario.select_count is None else
+        analysis.choose_locations(points, scenario.select_count, baseline, evaluate, objective)
+    )
+    return bounded({"baseline": baseline[objective], "expanded": expanded[objective],
+                    "gain": expanded[objective] - baseline[objective], "chosen": gains,
+                    "result": expanded, "unit": unit})
 
 
 @app.get(Prefix + "/exports/{format_name}")
 def exports(format_name: Literal["csv", "geojson", "geoparquet", "html"]):
     manifest, _, rows, _, _ = active()
+    boundary_id = manifest.get("boundary_source", "DEMO-01" if manifest["mode"] == "DEMO" else "MOVE-01-ALT")
     if manifest["mode"] != "DEMO" and not any(
-        row["id"] == "MOVE-01-ALT" and row["state"] == "Validada" for row in manifest["sources"]
+        row["id"] == boundary_id and (row.get("redistributable") or boundary_id == "MOVE-01-ALT")
+        and row["state"] == "Validada" for row in manifest["sources"]
     ):
         raise HTTPException(409, "Redistribuição desta fonte ainda não confirmada.")
     if format_name == "geojson":
         data = get_layer("territories")
+        exported = json.loads(data.body)
+        exported["move"] = {"mode": manifest["mode"], "reference": manifest["reference"],
+                            "run_id": manifest["run_id"], "sources": manifest["sources"]}
+        data = bounded(exported, "application/geo+json")
         data.headers["Content-Disposition"] = 'attachment; filename="move-territorios.geojson"'
         return data
     if format_name == "geoparquet":
         path = load_profile(mode()) / "silver" / "territories.parquet"
-        if path.stat().st_size > limit("RESPONSE_BYTES", 5 * MB):
+        maximum = limit("RESPONSE_BYTES", 5 * MB)
+        if path.stat().st_size > maximum:
             raise HTTPException(413, "Exportação excede o orçamento de resposta.")
-        return Response(path.read_bytes(), media_type="application/vnd.apache.parquet",
+        table = pq.read_table(path)
+        provenance = {"mode": manifest["mode"], "reference": manifest["reference"],
+                      "run_id": manifest["run_id"], "sources": manifest["sources"]}
+        table = table.replace_schema_metadata({**(table.schema.metadata or {}),
+                                               "move": json.dumps(provenance).encode("utf-8")})
+        stream = io.BytesIO()
+        pq.write_table(table, stream)
+        if stream.tell() > maximum:
+            raise HTTPException(413, "Exportação excede o orçamento de resposta.")
+        return Response(stream.getvalue(), media_type="application/vnd.apache.parquet",
                         headers={"Content-Disposition": 'attachment; filename="move-territorios.parquet"'})
     if format_name == "html":
-        body = "".join(f'<tr><td>{escape(row["name"])}</td><td>{row["area_km2"]:.2f}</td></tr>' for row in rows)
+        body = "".join(f'<tr><td>{escape(row["name"])}</td><td>{row["area_km2"]:.2f}</td>'
+                       f'<td>{row["population"] if row["population"] is not None else "—"}</td></tr>' for row in rows)
         provenance = "".join(f'<li>{escape(row["name"])} · {escape(row["state"])}</li>'
                              for row in manifest["sources"])
         page = (f'<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Relatório Move</title>'
                 f'<h1>Move · {escape(manifest["mode"])}</h1><p>{escape(manifest["territory"])} · '
                 f'{escape(manifest["reference"])} · {manifest["run_id"]}</p>'
                 f'<p>Áreas poligonais em SIRGAS 2000 / UTM 23S. Verifique cobertura e data antes de comparar.</p>'
-                f'<table><thead><tr><th>Território</th><th>Área (km²)</th></tr></thead>{body}</table>'
+                f'<table><thead><tr><th>Território</th><th>Área (km²)</th><th>População</th></tr></thead>{body}</table>'
+                f'<p>Densidade usa área poligonal calculada. Referência censitária: '
+                f'{manifest["summary"].get("population_year") or "consulte o perfil"}.</p>'
                 f'<h2>Fontes</h2><ul>{provenance}</ul></html>')
         return Response(page, media_type="text/html",
                         headers={"Content-Disposition": 'attachment; filename="move-relatorio.html"'})
     stream = io.StringIO()
-    writer = csv.DictWriter(stream, fieldnames=["mode", "reference", *rows[0]])
+    writer = csv.DictWriter(stream, fieldnames=["mode", "reference", "boundary_source", "run_id", *rows[0]])
     writer.writeheader()
-    writer.writerows({"mode": manifest["mode"], "reference": manifest["reference"], **row} for row in rows)
+    writer.writerows({
+        "mode": manifest["mode"], "reference": manifest["reference"], "boundary_source": boundary_id,
+        "run_id": manifest["run_id"], **row,
+    } for row in rows)
     return Response(stream.getvalue(), media_type="text/csv",
                     headers={"Content-Disposition": 'attachment; filename="move-indicadores.csv"'})
 

@@ -8,9 +8,14 @@ export type Metadata = {
   reference: string
   run_id: string
   layers: string[]
+  boundary_attribution?:string
+  capabilities?: {municipal_demography:boolean;municipal_density:boolean;stations:boolean;
+    territorial_coverage:boolean;population_coverage:boolean;census_sample?:boolean;network_accessibility:boolean}
   summary: { territories: number; area_km2: number; population: number | null;
-    populated_territories: number; stations: number | null; lines: number | null }
-  quality: {records: number; repaired: number; overlap_area_km2: number; crs: string}
+    populated_territories: number; stations: number | null; lines: number | null
+    population_year?:number; eligible_stations?:number | null; sample_tracts?:number | null }
+  quality: {records: number; repaired: number; overlap_area_km2: number; crs: string;
+    rail?: {reference_year:number;rail_features?:number;complex_duplicates?:number;matched?:number;unmatched?:number}}
 }
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(base + path, init)

@@ -4,10 +4,10 @@ import networkx as nx
 import numpy as np
 import shapely
 from pyproj import Transformer
-from scipy.stats import norm, pearsonr, spearmanr
+from scipy.stats import chi2, linregress, norm, pearsonr, spearmanr, t
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, mapping
 from sklearn.cluster import AgglomerativeClustering, KMeans
-from sklearn.metrics import calinski_harabasz_score, davies_bouldin_score, silhouette_score
+from sklearn.metrics import adjusted_rand_score, calinski_harabasz_score, davies_bouldin_score, silhouette_score
 from sklearn.preprocessing import StandardScaler
 from threadpoolctl import threadpool_limits
 
@@ -52,19 +52,58 @@ def coverage(tracts, stations, meters: int, method: str = "area", extra=()):
             "area_km2": clipped.area / 1e6, "rows": rows, "layer": collection([feature(clipped)])}
 
 
-def locate(tracts, stations, meters, points, select_count, baseline):
-    """Greedy maximum coverage over the supplied candidate set."""
+def territorial_coverage(territories, stations, meters: int, extra=(), *, measure_overlap=True):
+    points = np.array([*stations.geometry, *extra], dtype=object)
+    buffers = shapely.buffer(points, meters, quad_segs=24)
+    merged = shapely.union_all(buffers)
+    region = territories.geometry.union_all()
+    clipped = merged.intersection(region)
+    covered = clipped.area / 1e6
+    total = region.area / 1e6
+    area_by_territory = territories.geometry.intersection(merged).area / 1e6
+    rows = [
+        {"id": row.id, "name": row.name, "area_km2": row.area_km2,
+         "covered_km2": float(area), "uncovered_km2": max(0.0, row.area_km2 - area),
+         "covered_area_pct": 100 * area / row.area_km2}
+        for row, area in zip(territories.itertuples(), area_by_territory, strict=True)
+    ]
+    result = {"meters": meters, "basis": "territorial", "area_km2": covered,
+              "territory_km2": total, "uncovered_km2": max(0.0, total - covered),
+              "covered_area_pct": 100 * covered / total, "rows": rows,
+              "coverage_reconciliation_km2": float(area_by_territory.sum() - covered),
+              "layer": collection([feature(clipped.simplify(8, preserve_topology=True))])}
+    if measure_overlap:
+        left, right = shapely.STRtree(buffers).query(buffers, predicate="intersects")
+        unique = left < right
+        overlap = shapely.union_all(shapely.intersection(buffers[left[unique]], buffers[right[unique]]))
+        result["overlap_km2"] = overlap.intersection(region).area / 1e6
+    return result
+
+
+def station_h3(stations, resolution):
+    from collections import Counter
+
+    web = stations.to_crs(WEB_CRS)
+    counts = Counter(h3.latlng_to_cell(point.y, point.x, resolution) for point in web.geometry)
+    rows = [{"id": cell, "stations": count} for cell, count in sorted(counts.items())]
+    return {"resolution": resolution, "stations": sum(counts.values()), "rows": rows,
+            "layer": collection(
+                {"type": "Feature", "properties": row, "geometry": mapping(Polygon(
+                    [(lon, lat) for lat, lon in h3.cell_to_boundary(row["id"])]))}
+                for row in rows
+            )}
+
+
+def choose_locations(points, select_count, baseline, evaluate, objective):
+    """Greedy maximization over the supplied candidate set."""
     chosen = []
     gains = []
     result = baseline
     remaining = list(enumerate(points))
     for _ in range(select_count):
-        alternatives = [
-            (index, point, coverage(tracts, stations, meters, extra=[*chosen, point]))
-            for index, point in remaining
-        ]
-        index, point, next_result = max(alternatives, key=lambda row: row[2]["covered"])
-        marginal = next_result["covered"] - result["covered"]
+        alternatives = [(index, point, evaluate([*chosen, point])) for index, point in remaining]
+        index, point, next_result = max(alternatives, key=lambda row: row[2][objective])
+        marginal = next_result[objective] - result[objective]
         if marginal < 1e-9:
             break
         chosen.append(point)
@@ -72,6 +111,13 @@ def locate(tracts, stations, meters, points, select_count, baseline):
         remaining = [(key, value) for key, value in remaining if key != index]
         result = next_result
     return result, gains
+
+
+def locate(tracts, stations, meters, points, select_count, baseline):
+    return choose_locations(
+        points, select_count, baseline,
+        lambda candidates: coverage(tracts, stations, meters, extra=candidates), "covered",
+    )
 
 
 def to_h3(tracts, resolution):
@@ -176,7 +222,8 @@ def spatial_statistics(frame, values, *, kind="queen", permutations=999, seed=35
     return {"moran_i": observed, "expected": expected, "weights": kind, "seed": seed,
             "pseudo_p": float((np.sum(abs(global_null - expected) >= abs(observed - expected)) + 1)
                               / (permutations + 1)), "permutations": permutations,
-            "isolates": int(np.sum(neighbors == 0)), "rows": local_rows}
+            "isolates": int(np.sum(neighbors == 0)), "observations": n,
+            "adjustment": "Benjamini-Hochberg", "rows": local_rows}
 
 
 def clustering(rows, clusters, algorithm):
@@ -184,14 +231,28 @@ def clustering(rows, clusters, algorithm):
     if not 2 <= clusters < len(values) or len(np.unique(values, axis=0)) < clusters:
         raise ValueError("Número de clusters incompatível com os perfis distintos")
     scaled = StandardScaler().fit_transform(values)
-    estimator = KMeans(n_clusters=clusters, n_init=20, random_state=35) if algorithm == "kmeans" else (
-        AgglomerativeClustering(n_clusters=clusters))
+    def fit(matrix):
+        estimator = KMeans(n_clusters=clusters, n_init=20, random_state=35) if algorithm == "kmeans" else (
+            AgglomerativeClustering(n_clusters=clusters))
+        return estimator.fit_predict(matrix)
+
     with threadpool_limits(limits=2):
-        labels = estimator.fit_predict(scaled)
+        labels = fit(scaled)
         metrics = {"silhouette": silhouette_score(scaled, labels),
                    "davies_bouldin": davies_bouldin_score(scaled, labels),
                    "calinski_harabasz": calinski_harabasz_score(scaled, labels)}
+        rng = np.random.default_rng(35)
+        sample_size = max(clusters + 1, int(0.8 * len(values)))
+        comparisons = []
+        for _ in range(20):
+            sample = np.sort(rng.choice(len(values), size=sample_size, replace=False))
+            subset = values[sample]
+            if len(np.unique(subset, axis=0)) >= clusters:
+                candidate = fit(StandardScaler().fit_transform(subset))
+                comparisons.append(adjusted_rand_score(labels[sample], candidate))
     return {**metrics, "algorithm": algorithm, "clusters": clusters,
+            "stability_ari_median": float(np.median(comparisons)) if comparisons else None,
+            "stability_repeats": len(comparisons), "stability_sample": sample_size,
             "rows": [{"id": row["id"], "cluster": int(label) + 1}
                      for row, label in zip(rows, labels, strict=True)]}
 
@@ -203,10 +264,18 @@ def association(rows):
         raise ValueError("A associação exige duas variáveis com variação observada")
     correlation = pearsonr(x, y)
     monotonic = spearmanr(x, y)
-    slope, intercept = np.polyfit(x, y, 1)
+    model = linregress(x, y)
+    residuals = y - model.intercept - model.slope * x
+    critical = t.ppf(0.975, len(x) - 2)
+    residual_variance = residuals ** 2
+    variance_r = linregress(x, residual_variance).rvalue if np.ptp(residual_variance) else 0.0
     return {"n": len(x), "pearson": correlation.statistic, "pearson_p": correlation.pvalue,
             "spearman": monotonic.statistic, "spearman_p": monotonic.pvalue,
-            "slope": slope, "intercept": intercept, "meaning": "Associação exploratória; variável explicativa: densidade."}
+            "slope": model.slope, "intercept": model.intercept, "r_squared": model.rvalue**2,
+            "slope_ci95": [model.slope - critical * model.stderr, model.slope + critical * model.stderr],
+            "breusch_pagan_p": float(chi2.sf(len(x) * variance_r**2, 1)),
+            "rows": [{"id": row["id"], "residual": residual} for row, residual in zip(rows, residuals, strict=True)],
+            "meaning": "Associação exploratória; variável explicativa: densidade."}
 
 
 def rail_graph(stations, connections):

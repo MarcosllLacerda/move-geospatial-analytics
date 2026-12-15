@@ -23,21 +23,30 @@ function coordinates(value: unknown, bounds: maplibregl.LngLatBounds) {
   } else for (const item of value) coordinates(item, bounds)
 }
 
-export function MapView({layers, metric, selected, onSelect, onPoint, frame = 'territories'}: {
-  layers: Layer[]; metric: string; selected?: string; onSelect?: (code: string) => void
+export function MapView({layers, metric, unit, real, selected, onSelect, onPoint, frame = 'territories'}: {
+  layers: Layer[]; metric: string; unit:string; real:boolean; selected?: string; onSelect?: (code: string) => void
   onPoint?: (point: {lon: number; lat: number}) => void; frame?: string
 }) {
   const target = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibre | null>(null)
-  const callbacks = useRef({onSelect, onPoint})
-  callbacks.current = {onSelect, onPoint}
+  const callbacks = useRef({onSelect, onPoint, metric, unit})
+  callbacks.current = {onSelect, onPoint, metric, unit}
   const [ready, setReady] = useState(false)
   const [unavailable, setUnavailable] = useState(false)
   const [hidden, setHidden] = useState<string[]>([])
   const [opacity, setOpacity] = useState(80)
   const extent = useRef('')
-  const stops = metric === 'population' ? [0, 2500, 5000, 10000, 20000] :
-    metric === 'density' ? [0, 500, 1000, 2500, 5000] : [0, 15, 50, 150, 500]
+  const scales: Record<string,number[]> = {
+    population: real ? [0,50_000,150_000,500_000,1_000_000] : [0,2500,5000,10000,20000],
+    density: [0,500,1000,2500,5000],
+    stations: [0,1,2,5,10],
+    stations_per_100k: [0,1,3,6,12],
+    population_share_pct: [0,1,3,10,30],
+    growth_pct_2010_2022: [-15,0,10,20,40],
+    covered_area_pct: [0,2,5,15,35],
+  }
+  const stops = scales[metric] ?? [0,15,50,150,500]
+
 
   useEffect(() => {
     if (!target.current) return
@@ -69,7 +78,7 @@ export function MapView({layers, metric, selected, onSelect, onPoint, frame = 't
           filter:['in',['geometry-type'],['literal',['Polygon','LineString']]],
           paint:{'line-color':i ? overlays[i] : '#9ab29d', 'line-opacity':0.85,'line-width': i ? 2 : 0.8}})
         map.addLayer({id:`point-${i}`, type:'circle', source:id, filter:['==',['geometry-type'],'Point'],
-          paint:{'circle-radius': 5, 'circle-color':overlays[i],'circle-stroke-color':'#111412','circle-stroke-width':2}})
+          paint:{'circle-radius': 5, 'circle-color':['case',['==',['get','eligible'],false],'#c66b4e',overlays[i]],'circle-stroke-color':'#111412','circle-stroke-width':2}})
       }
       map.addLayer({id:'selection',type:'line',source:'source-0',
         filter:['==',['get','id'],''],paint:{'line-width':2.7,'line-color':'#ddfa9c'}})
@@ -83,7 +92,10 @@ export function MapView({layers, metric, selected, onSelect, onPoint, frame = 't
       popup?.remove()
       if (item?.properties.name) {
         const text = document.createElement('span')
-        text.textContent = item.properties.name
+        const value = item.properties[callbacks.current.metric]
+        const detail = item.properties.status ?? (typeof value==='number'
+          ? `${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(value)} ${callbacks.current.unit}` : '')
+        text.textContent = detail ? `${item.properties.name} · ${detail}` : item.properties.name
         popup = new maplibregl.Popup({closeButton:false, closeOnClick:false, className:'map-tip'})
           .setLngLat(event.lngLat).setDOMContent(text).addTo(map)
       }
@@ -109,7 +121,7 @@ export function MapView({layers, metric, selected, onSelect, onPoint, frame = 't
       source.setData(layer && !hidden.includes(layer.id) ? layer.data : empty)
     }
     map.setPaintProperty('fill-0','fill-opacity', opacity/100)
-    if (layers[0]?.id === 'territories' || layers[0]?.id === 'tracts' || layers[0]?.id === 'hex') {
+    if (layers[0]?.id === 'territories' || layers[0]?.id === 'tracts' || layers[0]?.id === 'hex' || layers[0]?.id === 'station-hex') {
       map.setPaintProperty('fill-0','fill-color',
         ['case',['==',['get',metric],null],'#46504b',
           ['interpolate',['linear'],['to-number',['get',metric]],
@@ -133,9 +145,11 @@ export function MapView({layers, metric, selected, onSelect, onPoint, frame = 't
           setHidden(current => current.includes(layer.id) ? current.filter(id => id!==layer.id) : [...current,layer.id])}/>
         <span className="legend-dot" style={{background:overlays[index]}}/>{layer.name}
       </label>)}
-      {layers.length>0 && <div className="value-key" aria-label="Escala de valores">
-        <span>{stops[0]}</span>{colors.map(color=><i key={color} style={{background:color}}/>)}
-        <span>{new Intl.NumberFormat('pt-BR').format(stops[4])}+</span>
+      {layers.length>0 && <div className="value-scale" aria-label={`Escala de valores em ${unit}`}>
+        <div className="value-key">{colors.map((color,index)=><span key={color}>
+          <i style={{background:color}}/>{new Intl.NumberFormat('pt-BR',{notation:'compact'}).format(stops[index])}
+          {index===colors.length-1?'+':''}</span>)}</div>
+        <span>{unit} · cinza: sem dados</span>
       </div>}
       <label className="map-opacity">Opacidade <input aria-label="Opacidade do mapa" type="range" min="20" max="100" value={opacity}
         onChange={event => setOpacity(+event.target.value)}/></label>
