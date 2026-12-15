@@ -1,0 +1,37 @@
+name: Validação Move
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: pip install --require-hashes --only-binary=:all: -r requirements-dev.lock
+      - run: ruff check move tests scripts
+      - run: python -m pytest -q
+      - run: python -m move.cli process --mode DEMO
+      - run: npm ci && npm run build && npx playwright install --with-deps chromium
+        working-directory: web
+      - run: |
+          uvicorn move.api:app --port 8765 > /tmp/move-api.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:8765/api/v1/health; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8765/api/v1/health
+          npm --prefix web test
+      - run: |
+          test -s SPECIFICATION.md
+          test -s docs/TECHNICAL_AUDIT.md
+          test -s docs/DELIVERY.md
