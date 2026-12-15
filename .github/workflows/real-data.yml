@@ -12,7 +12,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install --require-hashes --only-binary=:all: -r requirements.lock
+      - run: >-
+          pip install --require-hashes --only-binary=:all: -r requirements.lock
       - run: python -m move.cli acquire
       - run: python -m move.cli process --mode REAL_PARTIAL
       - run: python -m move.cli storage
