@@ -80,7 +80,7 @@ def bounded(value, media_type="application/json"):
 def experimental():
     manifest, frames, _, _, connections = active()
     if manifest["mode"] != "DEMO":
-        raise HTTPException(409, "Esta análise precisa de setores, população e transporte ainda indisponíveis no perfil real.")
+        raise HTTPException(409, "Esta operação usa dados sintéticos e está disponível no perfil DEMO.")
     return frames, connections
 
 
@@ -450,7 +450,7 @@ def exports(format_name: Literal["csv", "geojson", "geoparquet", "html"]):
                              for row in manifest["sources"])
         page = (f'<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Relatório Move</title>'
                 f'<h1>Move · {escape(manifest["mode"])}</h1><p>{escape(manifest["territory"])} · '
-                f'{escape(manifest["reference"])} · {manifest["run_id"]}</p>'
+                f'{escape(manifest["reference"])} · {escape(manifest["run_id"])}</p>'
                 f'<p>Áreas poligonais em SIRGAS 2000 / UTM 23S. Verifique cobertura e data antes de comparar.</p>'
                 f'<table><thead><tr><th>Território</th><th>Área (km²)</th><th>População</th></tr></thead>{body}</table>'
                 f'<p>Densidade usa área poligonal calculada. Referência censitária: '

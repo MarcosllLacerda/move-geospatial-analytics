@@ -13,3 +13,9 @@
 - Perfil territorial real parcial e análise experimental separada.
 - API versionada, atlas, dez módulos, exportações e notebooks.
 - Infraestrutura local, testes de ciência espacial, compilação e navegador.
+
+## Verificação pré-merge de REAL PARTIAL
+
+- Invalidado o cenário calculado quando o raio de simulação muda.
+- Corrigidos o rótulo municipal dos agrupamentos e o estado indisponível das operações sintéticas.
+- Reproduzidos os cálculos de cobertura, Moran, Silhouette e regressão. Ampliadas as verificações de interface para filtros e os dez módulos no mobile.

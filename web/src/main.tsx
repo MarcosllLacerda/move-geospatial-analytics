@@ -242,7 +242,7 @@ function Workspace({page,meta}: {page:Page;meta:Metadata}) {
     {rows[0]?.growth_pct_2010_2022!=null && <option value="growth_pct_2010_2022">Crescimento 2010–2022</option>}
     {territorialAvailable && realDemography && <option value="stations_per_100k">Estações por 100 mil habitantes</option>}
   </select></label>
-  const radius = <label>Raio <select aria-label="Raio" value={meters} onChange={e=>setMeters(+e.target.value)}>
+  const radius = <label>Raio <select aria-label="Raio" value={meters} onChange={e=>{setMeters(+e.target.value);scenario.reset()}}>
     {[500,1000,1500,2000].map(r=><option key={r} value={r}>{fmt(r)} m</option>)}</select></label>
   const options = stations.data?.features.map(item => <option key={item.properties?.id} value={item.properties?.id}>{item.properties?.name}</option>)
   return <>
@@ -399,7 +399,7 @@ function Workspace({page,meta}: {page:Page;meta:Metadata}) {
           {fmt(cluster.data.stability_repeats as number)} repetições.</p>}
         {!simulation && associations.data && <p className="muted">Regressão exploratória da cobertura territorial sobre densidade ·
           R² {fmt(associations.data.r_squared as number,3)} · Breusch–Pagan p={fmt(associations.data.breusch_pagan_p as number,4)}.</p>}
-        <Table rows={cluster.data?.rows??[]} columns={[['id','Setor'],['cluster','Grupo exploratório']]}/></>}
+        <Table rows={cluster.data?.rows??[]} columns={[['id',simulation?'Setor':'Município (código)'],['cluster','Grupo exploratório']]}/></>}
       {page==='networks' && simulation && <><div className="stats-wrap inner"><Stat label="Nós" value={fmt(network.data?.nodes as number)}/>
         <Stat label="Arestas" value={fmt(network.data?.edges as number)}/><Stat label="Maior componente" value={fmt(network.data?.baseline_largest_component as number)}/>
         <Stat label="Componente após experimento" value={fmt(network.data?.experimental_largest_component as number)}/></div>

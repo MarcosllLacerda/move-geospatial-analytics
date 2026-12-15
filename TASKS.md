@@ -13,3 +13,5 @@
 | Uso e cobertura do solo | Pendente | Sem recorte integrado |
 | Interface, notebooks, Docker e CI | Validação registrada | Comandos e resultados em docs/VALIDATION.md |
 | QGIS e Power BI Desktop | Integrações documentadas | Sem execução nos aplicativos externos |
+
+- Auditoria pré-merge executada sobre 7298901. Resultados reproduzíveis em `scripts/audit_real.py`. Verificações de filtros e invalidação de cenário integradas à suíte.

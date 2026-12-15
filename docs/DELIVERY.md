@@ -26,3 +26,7 @@ A primeira versão entregou DEMO e uma malha real de 39 municípios. A continua�
 - [Atlas real](screenshots/real-partial-overview.png), [demografia](screenshots/real-partial-demography.png), [mobilidade](screenshots/real-partial-mobility.png), [cobertura](screenshots/real-partial-accessibility.png), [estatística](screenshots/real-partial-spatial-statistics.png), [catálogo](screenshots/real-partial-catalog.png) e [mobile](screenshots/real-partial-mobile.png).
 
 As pendências incluem malha e áreas oficiais de referência conhecida, população setorial integral, topologia operacional ferroviária, redes de pedestres, extensão Spatial, licenças de exportação setorial e camada de uso do solo. Os domínios bloqueados e os efeitos científicos estão na [auditoria](TECHNICAL_AUDIT.md). A branch `feat/move-geospatial` é revisada no [PR #1](https://github.com/MarcosllLacerda/move-geospatial-analytics/pull/1).
+
+## Verificação pré-merge
+
+O recálculo independente confirmou os valores populacionais, os três raios de cobertura, Moran, Silhouette e o diagnóstico de heterocedasticidade. O laboratório agora invalida resultados quando o raio muda, e os testes visuais conferem valores em vez de apenas conferir as legendas. Veja [achados e limitações](TECHNICAL_AUDIT.md) e [comandos](VALIDATION.md). A recomendação é apresentar como estudo de portfólio REAL PARTIAL, com as ressalvas de cobertura, época e licenciamento acima.
