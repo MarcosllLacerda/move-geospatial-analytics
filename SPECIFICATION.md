@@ -2507,3 +2507,6 @@ Priorize dados reais, metodologia científica, honestidade analítica e reprodut
 MOVE GEOSPATIAL ANALYTICS
 
 Uma cidade não é igualmente acessível para todos.
+## Continuação · dados reais parciais
+
+O perfil REAL PARTIAL pode combinar censos municipais, infraestrutura histórica documentada e amostras setoriais de origem pública. A referência de cada camada, o universo do denominador e a disponibilidade por análise devem acompanhar seus resultados. Para o Censo, preserve observações de 2000, 2010 e 2022. Use união de buffers em CRS métrico e compare área territorial, população amostral e distância em rede como medidas distintas. A topologia operacional e a confirmação do serviço exigem evidências próprias. Consulte `docs/DELIVERY.md` para o escopo validado.

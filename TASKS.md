@@ -2,13 +2,14 @@
 
 | Frente | Estado | Evidência |
 |---|---|---|
-| Inspeção, especificação e documentação persistente | Concluída | SPECIFICATION.md, arquitetura, relatórios, auditoria e trilha |
-| Aquisição e armazenamento | Parcialmente concluída | Fallback CC0, SHA, cache, limites, testes; descoberta, retomada e automação das demais fontes pendentes |
-| Fontes oficiais prioritárias | Bloqueada nesta instância | Proxy respondeu 403 para serviços IBGE/SIDRA, Overpass e ALESP |
-| ETL, SQL tabular, qualidade e mapa real | Concluída para limites municipais | 39 códigos reconciliados, GeoParquet e atlas validados |
-| DuckDB Spatial | Bloqueada nesta instância | Extensão oficial indisponível; operações executadas com GeoPandas |
-| Ciência espacial e cenários | Parcialmente concluída | Experimentos reproduzidos em DEMO; cobertura e inferências reais pendentes |
-| API e dez módulos | Parcialmente concluída | Fluxos testados em DEMO; disponibilidade real limitada pelo catálogo |
-| Qualidade, notebooks, benchmarks e capturas | Concluída no recorte documentado | docs/VALIDATION.md e reports/ |
-| QGIS e Power BI Desktop | Não iniciada (execução) | Integrações e reprodução documentadas |
-| CI | Configurada | Execução remota depende do evento no GitHub |
+| População municipal e histórica | Validada | 39 códigos em 2000, 2010 e 2022. Conferência cruzada de 2022 |
+| Estações e segmentos físicos | Validada no recorte histórico | 204 registros ferroviários, 3 consolidações, 13 linhas documentadas, 169 pontos elegíveis |
+| Cobertura territorial | Validada | União e reconciliação em 500, 1.000 e 2.000 m |
+| Cobertura populacional | Parcial | 200 setores amostrais de São Paulo. Sem estimativa municipal ou metropolitana |
+| Estatística espacial e cenários | Validada no recorte | Moran, LISA, Gi*, perfis, associação e simulações territoriais |
+| Base municipal oficial 2022 e áreas oficiais | Bloqueada nesta instância | IBGE, GeoFTP e ALESP bloqueados. Malha CC0 sem data permanece ativa |
+| Grafo ferroviário operacional e rede de pedestres | Bloqueada | Segmentos físicos disponíveis. Topologia operacional sem confirmação. Overpass e OSM API bloqueados |
+| DuckDB Spatial | Bloqueada | Extensão oficial indisponível, GeoPandas/Shapely com DuckDB tabular |
+| Uso e cobertura do solo | Pendente | Sem recorte integrado |
+| Interface, notebooks, Docker e CI | Validação registrada | Comandos e resultados em docs/VALIDATION.md |
+| QGIS e Power BI Desktop | Integrações documentadas | Sem execução nos aplicativos externos |

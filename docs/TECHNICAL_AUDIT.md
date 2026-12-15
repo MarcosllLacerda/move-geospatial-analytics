@@ -2,14 +2,12 @@
 
 | Gravidade | Achado | Evidência e resolução |
 |---|---|---|
-| Alto | Perfil científico real incompleto | IBGE/SIDRA, Overpass e ALESP retornaram 403 no proxy. O perfil REAL PARTIAL suporta análise de malhas. A UI mantém ausências visíveis e DEMO isolado. |
-| Alto | Malha alternativa tem data desconhecida | O distribuidor oferece GeoJSON com licença CC0 e atribuição ao IBGE, sem referência cronológica explícita. Geometrias e 39 códigos foram verificados. Comparação com área oficial e harmonização com 2022 permanecem pendentes. |
-| Médio | Regras de aquisição incompletas | Catálogo fechado, SHA e limites testados. Retomada por HTTP Range e descoberta dinâmica pendentes. O armazenamento histórico é cumulativo e tem teto. |
-| Médio | DuckDB Spatial indisponível | O domínio oficial de extensões retornou 403. O SQL tabular foi observado; a consulta espacial e a reconciliação estão disponíveis para um ambiente com extensão oficial. GeoPandas/Shapely suportam a execução principal. |
-| Médio | Análises experimentais têm hipóteses fortes | Ponderação areal uniforme, velocidade fixa por cenário, envoltórias e pesos espaciais distintos. Os resultados estão identificados nos relatórios e na interface. Clustering sem análise de estabilidade, regressão sem diagnósticos completos. |
-| Médio | Uso multiusuário requer trabalho adicional | A superfície atual é local. Existe limite de corpo/resposta, validação de URLs e dados, sem autenticação, cotas por sessão ou revisão WCAG completa. |
-| Baixo | Primeira compilação carregava worker inválido | A revisão no Chromium detectou que o elemento do mapa existia sem feições. O worker agora é empacotado e o teste exige feições presentes no canvas. |
-| Baixo | Build Docker exigiu CA do ambiente e arquivos legíveis ao usuário | Montagem opcional do CA com BuildKit e cópia com permissões do usuário de execução. A verificação mantém TLS e os hashes de dependências. |
-| Informativo | Performance medida em fixture | Benchmark local com cinco repetições e Python alocado. Não representa desempenho de produção. |
-
-Os testes não cobrem cenários de fonte real com censos e redes, discrepâncias de fronteira com fontes oficiais, custo de renderização em produção, ou execução em QGIS e Power BI Desktop. Veja [Validação](VALIDATION.md) e [Reprodutibilidade](../reports/REPRODUCIBILITY.md).
+| Alto | Cobertura científica parcial | Censos municipais e cobertura territorial reproduzidos. A amostra de 200 setores não sustenta estimativa para toda a cidade ou RMSP. Serviço operacional, caminhadas e uso do solo ainda sem dados integrados. |
+| Médio | Malha alternativa sem referência temporal | Geometrias e 39 chaves verificadas. Densidades usam área poligonal. A comparação oficial de área e a harmonização temporal ficaram bloqueadas por 403 do IBGE/GeoFTP. |
+| Médio | Atualidade ferroviária | O inventário analítico usa dados anuais congelados em 31/12/2025. A distribuição não confirma operação atual. O pipeline preserva datas, IDs originais e estados de elegibilidade. |
+| Médio | Licença do espelho setorial | A amostra decorre da malha original do IBGE com atribuição. Termos de redistribuição do espelho não declarados. Camada usada para análise local, sem exportação específica dos setores. |
+| Médio | Aquisição incompleta | HTTPS, manifesto, limites e lock foram validados. Retomada Range e descoberta automática continuam pendentes. |
+| Médio | DuckDB Spatial indisponível | Origem oficial da extensão respondeu 403 e a biblioteca local não contém o binário. GeoPandas/Shapely realizam as operações espaciais. |
+| Médio | Inferência exploratória | Pesos alteram Moran, há heterocedasticidade na associação linear e indicadores possuem escalas diferentes. Diagnósticos e amplitude científica constam dos relatórios. |
+| Baixo | Glifo do atlas, respostas JSON e seleção cartográfica | A seta foi substituída por SVG. Nulos ferroviários são serializados como null. O mapa identifica escala, unidade e ausência de dados. |
+| Informativo | Execução local | API local com limites de entrada e resposta. Auditoria multiusuário, WCAG integral e desempenho de produção estão fora desta validação. |

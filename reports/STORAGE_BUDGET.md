@@ -1,11 +1,22 @@
 # Orçamento de armazenamento
 
-| Rubrica | Observação | Limite padrão |
+| Rubrica | Bytes medidos | Limite padrão quando aplicável |
 |---|---:|---:|
-| Maior download e total transferido na aquisição inicial | 1.891.817 bytes | 50 MB/item e 300 MB/execução |
-| GeoJSON de municípios entregue ao mapa | 97.270 bytes | 5 MB/resposta |
-| Dados processados em uma inspeção de desenvolvimento, incluindo revisões | 243.672 bytes | 200 MB |
-| Dados em disco na mesma inspeção, incluindo saídas locais de notebooks | 2.163.474 bytes | 1 GB |
-| Dados demonstrativos no Git | Gerador, sem datasets materializados | 25 MB |
+| Maior arquivo de origem | 1.891.817 | 50 MB |
+| Novas transferências da continuação | 887.646 | 300 MB/execução |
+| Fontes adquiridas. conteúdo sem compactação HTTP | 2.779.463 | — |
+| Bronze. incluindo cache e manifesto | 2.790.328 | — |
+| Silver do perfil real ativo | 215.147 | — |
+| Gold do perfil real ativo | 33.720 | — |
+| Perfis processados. incluindo revisões | 1.822.085 | 200 MB |
+| Dados totais. incluindo notebooks locais | 4.682.566 | 1 GB |
+| Dados DEMO materializados versionados | 0 | 25 MB |
 
-A medição de disco varia com versões retidas e notebooks. Rode `python -m move.cli storage` para atualizar. Os limites são decimais e excluem dependências.
+| Exportação | Bytes |
+|---|---:|
+| GEOJSON | 111.959 |
+| GEOPARQUET | 83.032 |
+| CSV | 14.361 |
+| HTML | 3.953 |
+
+As respostas geográficas medidas ficam abaixo de 5 MB. Bronze usa CSV e GeoJSON sem compactação externa, por isso o tamanho descomprimido é igual ao desses arquivos. GeoParquet usa compressão interna. DuckDB tabular roda em memória, com zero bytes de banco persistente. O comando `python -m move.cli storage` mede o estado atual.

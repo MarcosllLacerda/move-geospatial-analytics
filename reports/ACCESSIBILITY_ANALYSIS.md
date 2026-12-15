@@ -1,5 +1,5 @@
-# Acessibilidade a pé
+# Acessibilidade
 
-A rede DEMO usa arestas ponderadas em metros e duas componentes. O caminho W0:0 → W2:1 mede 1.500 m. O par W2:0 → W9:0 está desconectado. Envoltórias de Dijkstra usam 4,5 km/h como hipótese inicial. Use o notebook 05 ou altere origem, destino e tempo nas rotas `/api/v1/accessibility` e `/api/v1/isochrones`.
+Em REAL PARTIAL, os raios de 500, 1.000 e 2.000 m medem proximidade geométrica à infraestrutura de referência. Há estimativa populacional restrita à amostra de 200 setores. Distância por rede, tempos e isócronas reais permanecem indisponíveis. Veja [Cobertura](TRANSPORT_COVERAGE.md).
 
-A rede real dos recortes de pedestres permanece indisponível. As envoltórias são aproximações locais e não garantem acesso individual.
+Em DEMO, Dijkstra percorre a rede sintética e identifica componentes desconectadas. O notebook 05 e os endpoints `accessibility` e `isochrones` demonstram esse comportamento com velocidade informada.

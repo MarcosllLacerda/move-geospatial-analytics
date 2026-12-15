@@ -1,11 +1,3 @@
-# Sensibilidade do buffer
+# Sensibilidade ao raio e ao método
 
-Resultados DEMO com 24 setores artificiais. A área densamente povoada é aproximada pela distribuição uniforme dentro de cada setor.
-
-| Raio | Área em km² | Cobertura areal | Classificação por centróide |
-|---:|---:|---:|---:|
-| 500 m | 5,30 | 22,46% | 25,81% |
-| 1.000 m | 16,17 | 66,45% | 72,36% |
-| 2.000 m | 22,11 | 91,53% | 90,19% |
-
-Reproduza variando `meters` e `method` na rota `/api/v1/coverage` ou no módulo Acessibilidade. As divergências refletem as hipóteses de alocação da fixture.
+A cobertura territorial real aumentou de 1,61% para 5,07% e 12,10% ao passar de 500 a 1.000 e 2.000 m. Na amostra setorial, o método areal produziu 4,84%, 17,60% e 71,43%. O centroide produziu 5,04%, 17,14% e 70,67%. A diferença mede sensibilidade a hipóteses de agregação, sem inferência de erro individual. Consulte a tabela e os comandos em [Cobertura](TRANSPORT_COVERAGE.md).

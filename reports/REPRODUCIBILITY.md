@@ -1,10 +1,10 @@
 # Reprodutibilidade
 
-1. Instale os locks e gere a fixture DEMO conforme o README.
-2. Execute os testes sem rede externa.
-3. Inicie a API, execute Playwright e valide o estado do perfil.
-4. Execute os 12 notebooks com `python -m scripts.run_notebooks`. Saídas locais em `data/notebook-runs/`.
-5. Rode `python -m scripts.benchmark`. Registre fim, versões e ambiente junto com os números.
-6. Para REAL PARTIAL, reinicie a API com esse modo após aquisição e processamento. Compare SHA-256, origem, escopo e ID da execução.
+1. Crie o ambiente Python 3.12 e instale o lock. Compile o frontend via lock npm.
+2. Execute `python -m move.cli acquire`, `python -m move.cli process --mode REAL_PARTIAL` e `python -m move.cli process --mode DEMO`.
+3. Inicie dois servidores em portas distintas com `MOVE_MODE` correspondente. A saúde indica modo e ID. Compare release, checksums e universo territorial.
+4. Rode a CI offline ou use `MOVE_TEST_REAL=1` e `MOVE_REAL_URL` para a verificação complementar com os dados locais.
+5. Execute `python -m scripts.run_notebooks`. As saídas vão para `data/notebook-runs/`.
+6. Rode `python -m scripts.benchmark --mode REAL_PARTIAL` e a variante DEMO. Consulte [benchmark](PERFORMANCE_BENCHMARK.md).
 
-A execução local gerou os 12 notebooks. Os notebooks 01 e 02 consultam metadados de aquisição ou a malha REAL PARTIAL quando disponível; os experimentos usam DEMO. As camadas brutas podem mudar quando o catálogo é atualizado.
+A continuação executou os 12 notebooks. Os notebooks 01–04 e 06–11 incluem consulta a fontes, qualidade ou análises reais parciais. O notebook 05 preserva somente a análise sintética da caminhada, e o 12 mede a fixture. As bases externas permanecem em Bronze no ambiente de execução.

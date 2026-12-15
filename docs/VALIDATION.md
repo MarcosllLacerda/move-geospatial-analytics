@@ -1,11 +1,16 @@
 # Validação executada
 
-- Pytest: 17 testes aprovados. Inclui limites, checksums, ZIP, geometrias, reprojeção, união, conservação de população, H3, Moran, caminhos e cenários.
-- Ruff: aprovado. Instalação Python e manifesto npm têm hashes/lock.
-- TypeScript e build Vite: aprovados. O bundler reportou avisos de diretivas use client da biblioteca de consulta.
-- Playwright: cinco testes locais. Navegação e interações nos dez módulos, camadas efetivamente desenhadas, estados e capturas. 390, 768, 1440 e 1920 px.
-- REAL PARTIAL no Chromium: mapa renderizado, 39 municípios e estado de indisponibilidade em Acessibilidade observados a 1440 e 390 px.
-- 12 notebooks executados. Dois inspecionam fontes ou malha real quando presentes; análises científicas dos notebooks usam DEMO.
-- SQL tabular: consulta ao DuckDB executada. DuckDB Spatial bloqueado antes da consulta por ausência da extensão oficial.
-- Docker: Compose validado, imagem construída e contêiner iniciado. A interface, o endpoint de saúde e uma estimativa de cobertura DEMO responderam por HTTP.
-- QGIS e Power BI: fluxos documentados; execução desktop não realizada. A CI pode ser consultada no Pull Request após publicação.
+| Verificação | Evidência |
+|---|---|
+| Ruff | `ruff check move tests scripts` aprovado |
+| Pytest | `MOVE_TEST_REAL=1 python -m pytest -q` aprovou 25 testes. A CI usa 24 testes locais e pula uma integração opt-in. |
+| Pipeline | Aquisição, novo processamento real e DEMO e reuso de cache executados. 39 chaves em 3 censos, 200 setores e 169 estações elegíveis. |
+| Build | `npm --prefix web run build` aprovado com TypeScript e Vite. Há avisos de diretivas use client da biblioteca de consultas. |
+| Playwright | Sete testes locais aprovados, cinco DEMO e dois com dados reais. Validação de rotas, feições renderizadas, filtros, cenário, exportação e telas de 390, 768, 1440 e 1920 px. A CI mantém os dois testes reais como opt-in. |
+| Notebooks | 12 executados. 01–04 e 06–11 consultam dados reais parciais. 05 e 12 exercitam o DEMO. |
+| Benchmarks | Cinco repetições por perfil sobre a mesma máquina, [séries medidas](../reports/PERFORMANCE_BENCHMARK.md). |
+| Docker | Compose validado, imagem construída com CA do ambiente via secret BuildKit, contêiner validado por interface, endpoint de saúde e resposta de cobertura DEMO. |
+| DuckDB Spatial | `python -m scripts.check_spatial_sql` não encontrou a extensão. O host oficial retornou 403. |
+| QGIS e Power BI | XML da simbologia validado. Aplicativos desktop não executados. |
+
+A validação do modo REAL integral depende dos critérios de cobertura. O estado da CI remota consta do [PR #1](https://github.com/MarcosllLacerda/move-geospatial-analytics/pull/1/checks).

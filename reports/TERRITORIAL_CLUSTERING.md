@@ -1,3 +1,3 @@
-# Agrupamento
+# Perfis territoriais
 
-Em DEMO, K-means com 3 grupos e atributos padronizados de densidade e cobertura obteve Silhouette 0,46245, Davies–Bouldin 0,72912 e Calinski–Harabasz 28,11427. O notebook 09 compara K-means e Ward com k de 2 a 4. Esses perfis artificiais não são categorias de municípios reais. A estabilidade amostral ainda precisa de avaliação.
+K-means com k=3 em densidade e cobertura territorial de 1.000 m, padronizadas, retornou Silhouette 0,694, Davies–Bouldin 0,438 e Calinski–Harabasz 80,350 no universo de 39 municípios. A estabilidade reporta ARI mediano em 20 subamostras de 80%, comparando os membros reamostrados com os rótulos do ajuste completo. Na execução, o ARI mediano foi 1.000 em 20 repetições de 31 municípios. A API permite comparar K-means e hierárquico. Os grupos são exploratórios e não constituem classes socioeconômicas. Reproduza no notebook 09 ou `/api/v1/clustering`.

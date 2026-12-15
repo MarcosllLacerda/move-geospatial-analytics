@@ -1,31 +1,28 @@
-# Relatório de entrega · Move Geospatial Analytics
+# Relatório de entrega · integração real parcial
 
-**Estado.** Plataforma funcional em DEMO e atlas territorial em REAL PARTIAL. A investigação científica metropolitana sobre desigualdade e acessibilidade permanece aberta enquanto as séries demográficas, setores, estações e redes reais estiverem indisponíveis.
+A primeira versão entregou DEMO e uma malha real de 39 municípios. A continuação associou três censos municipais, estações e segmentos físicos de referência e 200 setores amostrais. A arquitetura Bronze, Silver, Gold, FastAPI e React/MapLibre foi preservada.
 
-| Item | Resultado |
+| Frente | Resultado observado |
 |---|---|
-| Arquitetura | Bronze com cache e manifesto; Silver GeoParquet métrico; Gold tabular e análises sob demanda; FastAPI; React/MapLibre |
-| Tecnologias | GeoPandas, Shapely, PyProj, PyArrow, DuckDB tabular, H3, NetworkX, NumPy/SciPy, scikit-learn, React, TypeScript, Vite, Playwright e Jupyter |
-| Real parcial | 39 municípios, 39 polígonos, 0 reparos, 7.947,78 km² de área calculada; referência cronológica da malha desconhecida |
-| Origem real | Geodata BR/IBGE, CC0, revisão 56dca53e56a8082a2d388c9b7f0464c708f6e5d9, 645 registros estaduais, 1.891.817 bytes recebidos, recorte reconciliado |
-| Ausências reais | Setores e população censitária, estações e linhas em operação, nós/arestas de pedestres, renda e uso do solo |
-| DEMO | 6 territórios, 24 setores, 21.060 residentes artificiais no período sintético de 2022, 7 estações, 2 linhas, grafo ferroviário com 7 nós e 5 arestas |
-| Interface | Dez módulos, medidas de área/distância, mapa interativo, exportações HTML/CSV/GeoJSON/GeoParquet e catálogo |
-| Qualidade | Testes Python, navegador e notebooks executados localmente; métricas industriais de produção ainda não estimadas |
-| Branch candidata | `feat/move-geospatial` para revisão contra `main` |
+| Demografia | 17.878.703 residentes em 2000, 19.683.975 em 2010 e 20.731.920 em 2022. Os 39 municípios reconciliam nos três anos. Crescimento de 5,32% de 2010 a 2022. |
+| Malha | 39 municípios, 0 reparos, área poligonal 7.947,78 km². Geodata BR/IBGE CC0 sem data de referência. A densidade usa esse denominador calculado. |
+| Trilhos | 269 pontos brutos, 204 ferroviários, 3 registros consolidados, 201 pontos mapeados, 197 com município e 169 elegíveis em 20 municípios. Segmentos físicos documentam 13 linhas no corte de 31/12/2025. |
+| Cobertura de área | 1,61% em 500 m, 5,07% em 1.000 m e 12,10% em 2.000 m. União de buffers reconciliada por município. |
+| Cobertura populacional | Amostra de 200 setores e 95.326 residentes em Água Rasa e Alto de Pinheiros. Ponderação areal em 1.000 m estimou 17,60% na amostra. Estimativa municipal e metropolitana permanece indisponível. |
+| H3 e MAUP | 169 estações conservadas nas resoluções 7–9. Alocação por área conserva a população da amostra nos três níveis e permite comparação com os setores. |
+| Estatística | Moran I da densidade = 0,333 com Queen, pseudo p = 0,003, 999 permutações. Clustering k=3 obteve Silhouette 0,694 e avaliação de estabilidade. Regressão exploratória retornou R² = 0,311 e heterocedasticidade. |
+| Simulação | Um candidato hipotético no raio de 1.000 m acrescentou 2,65 km² de área coberta. Objetivo espacial e resultados identificados em km². |
+| Redes | Geometrias físicas disponíveis. Grafo operacional, rotas de caminhada e isócronas reais aguardam fontes verificadas. DEMO segue funcional nesses módulos. |
+| DuckDB | Agregações tabulares verificadas. Extensão oficial Spatial indisponível no ambiente. Operações espaciais executadas com GeoPandas/Shapely. |
+| Interface e exportação | Seta SVG no atlas, camadas reais e controles nos módulos elegíveis, catálogos com proveniência, HTML/CSV/GeoJSON/GeoParquet com referência de execução. |
+| Portfólio | Fluxo de engenharia e análise territorial reproduzível. As conclusões publicáveis permanecem condicionadas à referência das fontes, ao recorte histórico e ao universo da amostra. |
 
-## Evidências e reprodução
+## Evidências
 
-- [Fontes, URLs, períodos e licenças](DATA_SOURCES.md), [aquisição](../reports/DATA_ACQUISITION.md), [qualidade e reconciliação](../reports/DATA_QUALITY.md) e [limites de armazenamento](../reports/STORAGE_BUDGET.md).
-- [Demografia](../reports/DEMOGRAPHIC_FINDINGS.md), [cobertura](../reports/TRANSPORT_COVERAGE.md), [sensibilidade](../reports/SENSITIVITY_ANALYSIS.md), [acessibilidade](../reports/ACCESSIBILITY_ANALYSIS.md), [H3/MAUP](../reports/H3_AND_MAUP.md), [Moran e LISA](../reports/SPATIAL_AUTOCORRELATION.md), [desigualdade e associação](../reports/SPATIAL_INEQUALITY.md), [agrupamento](../reports/TERRITORIAL_CLUSTERING.md), [redes](../reports/NETWORK_ANALYSIS.md) e [cenários](../reports/LOCATION_ALLOCATION.md).
-- [Resultados da validação](VALIDATION.md), [benchmark local](../reports/PERFORMANCE_BENCHMARK.md), [instruções Windows/Linux](../README.md), [reprodução](../reports/REPRODUCIBILITY.md) e [auditoria](TECHNICAL_AUDIT.md).
-- [Captura real parcial](screenshots/real-partial-overview.png), [captura DEMO](screenshots/01-overview.png) e [captura móvel](screenshots/01-overview-mobile.png). A pasta contém capturas dos dez módulos em DEMO e capturas adicionais do atlas real.
+- [Fontes oficiais, alternativas, licenças e datas](DATA_SOURCES.md), [SHA-256 e bytes](../reports/DATA_ACQUISITION.md), [qualidade](../reports/DATA_QUALITY.md) e [limites](../reports/STORAGE_BUDGET.md).
+- [Demografia](../reports/DEMOGRAPHIC_FINDINGS.md), [cobertura](../reports/TRANSPORT_COVERAGE.md), [acessibilidade](../reports/ACCESSIBILITY_ANALYSIS.md), [sensibilidade](../reports/SENSITIVITY_ANALYSIS.md), [H3/MAUP](../reports/H3_AND_MAUP.md).
+- [Moran e LISA](../reports/SPATIAL_AUTOCORRELATION.md), [desigualdade e regressão](../reports/SPATIAL_INEQUALITY.md), [clustering](../reports/TERRITORIAL_CLUSTERING.md), [redes](../reports/NETWORK_ANALYSIS.md), [cenários](../reports/LOCATION_ALLOCATION.md).
+- [Validação](VALIDATION.md), [benchmark](../reports/PERFORMANCE_BENCHMARK.md), [reprodução](../reports/REPRODUCIBILITY.md), [Windows/Linux](../README.md) e [QGIS/Power BI](INTEGRATIONS.md).
+- [Atlas real](screenshots/real-partial-overview.png), [demografia](screenshots/real-partial-demography.png), [mobilidade](screenshots/real-partial-mobility.png), [cobertura](screenshots/real-partial-accessibility.png), [estatística](screenshots/real-partial-spatial-statistics.png), [catálogo](screenshots/real-partial-catalog.png) e [mobile](screenshots/real-partial-mobile.png).
 
-## Escopo restante
-
-- Confirmar a publicação primária da composição da RMSP e a referência temporal e acurácia da malha municipal.
-- Automatizar aquisição e processamento de malhas censitárias, agregados, séries anteriores, estações, redes e uso do solo. Validar operação das estações e os recortes locais de caminhada.
-- Completar descoberta de arquivos nas fontes, retomada de transferência, atualização programada, benchmarks frios e validação de memória nativa.
-- Validar a extensão oficial DuckDB Spatial, ampliar GeoParquet/SQL e avaliar dbt se houver mais transformações tabulares independentes.
-- Ampliar regressão, testes de estabilidade de clustering, análise espacial real, inferência de robustez, modos de serviço ferroviário e cenários de demanda.
-- Completar auditoria de acessibilidade visual e validação no QGIS e Power BI Desktop. Os relatórios entregues usam HTML e arquivos analíticos; PDF e PBIX não foram produzidos.
+As pendências incluem malha e áreas oficiais de referência conhecida, população setorial integral, topologia operacional ferroviária, redes de pedestres, extensão Spatial, licenças de exportação setorial e camada de uso do solo. Os domínios bloqueados e os efeitos científicos estão na [auditoria](TECHNICAL_AUDIT.md). A branch `feat/move-geospatial` é revisada no [PR #1](https://github.com/MarcosllLacerda/move-geospatial-analytics/pull/1).

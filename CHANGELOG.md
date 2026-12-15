@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.1.0 · continuação real parcial
+
+- Censos de 2000, 2010 e 2022 reconciliados nos 39 municípios.
+- Estações, traçados físicos e buffers históricos com proveniência Citylines.co.
+- Amostra setorial de São Paulo, agregação H3, Moran municipal e cenário territorial.
+- Glifo da chamada do atlas substituído por SVG, atributos cartográficos revisados e testes nos dois perfis.
+
 ## 1.0.0 · entrega parcial
 
 - Aquisição com manifesto, limites e trilha Bronze/Silver/Gold.

@@ -1,3 +1,9 @@
-# Autocorrelação
+# Autocorrelação municipal
 
-Em DEMO, densidade nos 24 setores, 999 permutações e seed 35, Moran I foi 0,60886 com Queen e 0,63025 com quatro vizinhos. O pseudo p bicaudal foi 0,001 nos dois casos. Quatro unidades apresentaram q ≤ 0,05 no ajuste local em cada configuração. A fixture foi construída com gradientes espaciais, portanto o resultado verifica sensibilidade do procedimento. Consulte `/api/v1/spatial-statistics` e notebook 07.
+| Indicador | Pesos | Moran I global | Pseudo p | Observações |
+|---|---|---:|---:|---:|
+| Densidade 2022 | Queen | 0,33255 | 0,003 | 39 |
+| Densidade 2022 | 4 vizinhos próximos | 0,54978 | 0,002 | 39 |
+| Cobertura territorial de 1.000 m | Queen | 0,28597 | 0,004 | 39 |
+
+A densidade usa a área poligonal de referência desconhecida. Usaram-se 999 permutações, seed 35 e zero ilhas nos dois pesos da densidade. LISA aplica Benjamini–Hochberg aos resultados locais. Getis–Ord Gi* é exploratório com aproximação normal e teste múltiplo. A magnitude varia com a matriz de pesos. Reproduza com o notebook 07 ou `/api/v1/spatial-statistics`.

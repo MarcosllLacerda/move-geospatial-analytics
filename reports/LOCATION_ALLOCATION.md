@@ -1,3 +1,5 @@
-# Comparação de expansão hipotética
+# Cenário hipotético de área
 
-Um candidato artificial em −44,99515° / −22,12353° aplicado ao cenário de 1.000 m elevou a estimativa de cobertura de 13.993,80 para 15.835,51, ganho de 1.841,71 residentes sintéticos. A API e a interface comparam até cinco candidatos. A opção de quantidade aplica uma heurística gulosa, estimando o ganho marginal a cada escolha. O notebook 11 compara candidatos individuais. Custos e viabilidade permanecem fora deste experimento.
+No perfil real parcial, um candidato experimental em −46,65798° / −23,5856° e raio de 1.000 m elevou a cobertura territorial de 403,10 para 405,75 km². O ganho de 2,65 km² usa área ainda não coberta pela união da linha de base. O laboratório aceita até cinco candidatos e pode maximizar o ganho marginal por seleção gulosa. O cenário não estima residentes atendidos, viabilidade ou serviço. Em DEMO, o objetivo existente usa população sintética.
+
+Reproduza no notebook 11 ou no laboratório com as coordenadas e o raio acima.
